@@ -6,7 +6,7 @@
 <meta name="viewport"
 content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-<title>Una rosa para ti</title>
+<title>Te amo en todos los idiomas</title>
 
 <style>
 * {
@@ -40,78 +40,70 @@ canvas {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    z-index: 10;
     pointer-events: none;
 }
 
 .pill {
-    border: 1px solid rgba(255,130,170,.35);
-    background: rgba(25,10,20,.78);
-    color: #ffd9e8;
-    padding: 10px 15px;
+    padding: 9px 14px;
     border-radius: 30px;
+    border: 1px solid #663047;
+    background: rgba(25, 10, 19, .85);
+    color: #ffd9e7;
     font-size: 12px;
-    backdrop-filter: blur(12px);
     pointer-events: auto;
 }
 
 button {
     cursor: pointer;
-    transition: background .2s, transform .2s;
 }
 
 button:hover {
-    background: rgba(130,20,60,.5);
-    transform: translateY(-2px);
+    background: #492035;
 }
 
 .bottom {
     position: fixed;
-    bottom: max(20px, env(safe-area-inset-bottom));
-    left: 15px;
-    right: 15px;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: 12px;
+    right: 12px;
     text-align: center;
-    z-index: 10;
     pointer-events: none;
 }
 
 #message {
-    font-size: clamp(16px, 4vw, 23px);
-    color: #ffe1ec;
-    font-weight: 500;
-    letter-spacing: 1px;
-    text-shadow: 0 0 20px #a31048;
-    transition: opacity .5s;
+    font-size: clamp(13px, 3.2vw, 19px);
+    font-weight: 400;
+    letter-spacing: .5px;
+    color: #ffe3ed;
 }
 
 #subtitle {
-    margin-top: 8px;
-    font-size: 12px;
-    color: #c99bad;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #b38b9a;
 }
 
 .controls {
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 15px;
+    gap: 7px;
+    margin-top: 12px;
 }
 
 .progress {
-    width: 150px;
+    width: 130px;
     height: 2px;
-    background: #34101f;
-    margin: 16px auto 0;
-    border-radius: 10px;
+    background: #351322;
+    margin: 14px auto 0;
     overflow: hidden;
+    border-radius: 10px;
 }
 
-#progress-bar {
-    width: 0%;
+#bar {
     height: 100%;
-    background: #ff6497;
-    box-shadow: 0 0 10px #ff6497;
+    width: 0%;
+    background: #f65b91;
 }
 </style>
 </head>
@@ -119,33 +111,62 @@ button:hover {
 <body>
 
 <div class="top">
-    <div class="pill" id="counter">Una rosa para ti</div>
+    <span class="pill" id="counter">Una rosa para ti</span>
     <button class="pill" id="mode">Modo: Rosa</button>
 </div>
 
-<canvas id="scene"></canvas>
+<canvas id="canvas"></canvas>
 
 <div class="bottom">
-    <div id="message">Todo comienza con algo pequeño...</div>
-    <div id="subtitle">Una rosa hecha de palabras de amor</div>
+
+    <div id="message">
+        Todo comienza con algo pequeño...
+    </div>
+
+    <div id="subtitle">
+        Una rosa hecha de palabras de amor
+    </div>
 
     <div class="controls">
         <button class="pill" id="restart">↻ Cinemática</button>
         <button class="pill" id="pause">Ⅱ Pausar</button>
-        <button class="pill" id="zoom-in">＋</button>
-        <button class="pill" id="zoom-out">－</button>
+        <button class="pill" id="plus">＋</button>
+        <button class="pill" id="minus">−</button>
     </div>
 
     <div class="progress">
-        <div id="progress-bar"></div>
+        <div id="bar"></div>
     </div>
+
 </div>
 
 <script>
 "use strict";
 
 // ========================================
-// FRASES DE AMOR
+// CONFIGURACIÓN DE RENDIMIENTO
+// ========================================
+
+const MOBILE =
+    navigator.maxTouchPoints > 0 &&
+    Math.min(innerWidth, innerHeight) < 850;
+
+const FPS = 30;
+const FRAME_INTERVAL = 1000 / FPS;
+
+const QUALITY = MOBILE ? 0.75 : 1;
+
+const MAX_DPR = MOBILE ? 1 : 1.25;
+
+const DURATION = 32;
+
+// Cambiar este valor para modificar
+// el tamaño general de las frases.
+
+const TEXT_SIZE = 0.72;
+
+// ========================================
+// FRASES
 // ========================================
 
 const PHRASES = [
@@ -172,89 +193,102 @@ const PHRASES = [
     "Szeretlek",
     "Te iubesc",
     "Volim te",
-    "Ek het jou lief",
     "Nakupenda",
     "T'estimo",
     "Maite zaitut",
     "Quérote",
     "Ngiyakuthanda",
-    "Aloha wau iā ʻoe",
     "Seni seviyorum",
-    "मैं तुमसे प्यार करता हूँ",
-    "אני אוהב אותך",
     "Ik hou van jou",
     "Aš tave myliu",
     "Es tevi mīlu",
     "Ma armastan sind",
-    "Mám ťa rád",
     "Обичам те",
-    "Я тебе кохаю"
+    "Я тебе кохаю",
+    "Aloha wau iā ʻoe",
+    "मैं तुमसे प्यार करता हूँ",
+    "אני אוהב אותך",
+    "Ek het jou lief"
 ];
 
-const canvas = document.getElementById("scene");
-const ctx = canvas.getContext("2d");
+// ========================================
+// VARIABLES
+// ========================================
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d", { alpha: false });
 
 const message = document.getElementById("message");
 const subtitle = document.getElementById("subtitle");
-const progress = document.getElementById("progress-bar");
-const pauseButton = document.getElementById("pause");
+const bar = document.getElementById("bar");
 
-const TAU = Math.PI * 2;
+const pauseButton = document.getElementById("pause");
+const modeButton = document.getElementById("mode");
+
+const PI = Math.PI;
+const TAU = PI * 2;
 
 let width = 0;
 let height = 0;
 let dpr = 1;
 
-let rotX = -0.15;
-let rotY = 0.6;
-let zoom = 1;
-let targetZoom = 1;
-let cameraY = -30;
-
 let time = 0;
 let cinematic = true;
 let paused = false;
-let cloudMode = false;
+
+let rotX = -0.12;
+let rotY = 0.35;
+
+let zoom = 1.8;
+let targetZoom = 1.8;
+
+let focusY = -48;
+let targetFocus = -48;
+
+let cloud = false;
 let morph = 0;
 
-const DURATION = 36;
+let dragging = false;
+
+let lastFrame = 0;
+let currentStage = -1;
+
+let backgroundGradient;
+
 const points = [];
-const stars = [];
 const sprites = new Map();
 
 // ========================================
-// FUNCIONES MATEMÁTICAS
+// MATEMÁTICAS
 // ========================================
 
-function clamp(n, min = 0, max = 1) {
-    return Math.max(min, Math.min(max, n));
+const clamp = (x, a = 0, b = 1) =>
+    Math.max(a, Math.min(b, x));
+
+const lerp = (a, b, t) =>
+    a + (b - a) * t;
+
+function smooth(a, b, x) {
+    const t = clamp((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
 }
 
-function lerp(a, b, t) {
-    return a + (b - a) * t;
+let seed = 20261227;
+
+function rand() {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
 }
-
-function smooth(a, b, t) {
-    const x = clamp((t - a) / (b - a));
-    return x * x * (3 - 2 * x);
-}
-
-function randomGenerator(seed) {
-    let n = seed;
-
-    return function() {
-        n = (n * 16807) % 2147483647;
-        return n / 2147483647;
-    };
-}
-
-const random = randomGenerator(20261227);
 
 // ========================================
-// TEXTURAS DE TEXTO
+// TEXTOS PRECACHEADOS
 // ========================================
+
+// El texto se dibuja una sola vez en una
+// textura y se reutiliza en cada fotograma.
 
 function getSprite(text, color) {
+
     const key = text + "|" + color;
 
     if (sprites.has(key)) {
@@ -264,152 +298,355 @@ function getSprite(text, color) {
     const off = document.createElement("canvas");
     const c = off.getContext("2d");
 
-    c.font = "600 34px Arial";
+    c.font = "500 32px Arial";
 
-    off.width = Math.ceil(c.measureText(text).width + 12);
-    off.height = 48;
+    off.width = Math.ceil(c.measureText(text).width + 4);
+    off.height = 40;
 
-    c.font = "600 34px Arial";
+    c.font = "500 32px Arial";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = color;
 
-    c.fillText(text, off.width / 2, 24);
+    c.fillText(text, off.width / 2, 20);
 
     const sprite = {
-        canvas: off,
+        image: off,
         ratio: off.width / off.height
     };
 
     sprites.set(key, sprite);
+
     return sprite;
 }
 
-function addPoint(data, color) {
-    const angle = random() * TAU;
-    const h = random() * 2 - 1;
-    const radius = 130 + random() * 190;
+// ========================================
+// CREACIÓN DE PARTÍCULAS
+// ========================================
+
+function addPoint(data, color, size, text) {
+
+    const a = rand() * TAU;
+    const h = rand() * 2 - 1;
+    const r = 100 + rand() * 180;
     const spread = Math.sqrt(1 - h * h);
 
-    const phrase =
-        PHRASES[Math.floor(random() * PHRASES.length)];
+    const phrase = text ||
+        PHRASES[Math.floor(rand() * PHRASES.length)];
 
     points.push({
         ...data,
-        phase: random() * TAU,
-        cx: Math.cos(angle) * radius * spread,
-        cy: h * radius,
-        cz: Math.sin(angle) * radius * spread,
-        sprite: getSprite(phrase, color)
+
+        size: size,
+
+        sprite: getSprite(phrase, color),
+
+        cx: Math.cos(a) * r * spread,
+        cy: h * r,
+        cz: Math.sin(a) * r * spread,
+
+        px: 0,
+        py: 0,
+        pz: 0,
+
+        sx: 0,
+        sy: 0,
+        depth: 0,
+        drawSize: 0,
+        alpha: 0
     });
 }
 
 // ========================================
-// GEOMETRÍA DE LOS PÉTALOS
+// GEOMETRÍA DE LA ROSA
 // ========================================
 
-// Cada capa contiene pétalos independientes.
-// Los exteriores son más anchos y abiertos.
+// Pétalos exteriores abiertos.
+// Pétalos interiores más altos y cerrados.
 
 const layers = [
-    { count: 5, radius: 116, length: 128,
-      width: 76, delay: 0, color: "#b91c42" },
 
-    { count: 5, radius: 96, length: 121,
-      width: 65, delay: 1, color: "#e11d48" },
+    {
+        count: 5,
+        radius: 102,
+        height: 66,
+        width: 58,
+        bud: 30,
+        color: "#b91c3e",
+        edge: "#f85b85"
+    },
 
-    { count: 5, radius: 73, length: 113,
-      width: 49, delay: 2, color: "#fb416e" },
+    {
+        count: 5,
+        radius: 79,
+        height: 87,
+        width: 47,
+        bud: 25,
+        color: "#db214b",
+        edge: "#ff789c"
+    },
 
-    { count: 4, radius: 49, length: 103,
-      width: 34, delay: 3, color: "#ff7299" },
+    {
+        count: 4,
+        radius: 57,
+        height: 99,
+        width: 36,
+        bud: 19,
+        color: "#ed315d",
+        edge: "#ff91ae"
+    },
 
-    { count: 3, radius: 25, length: 94,
-      width: 21, delay: 4, color: "#ff9ab7" }
+    {
+        count: 3,
+        radius: 34,
+        height: 108,
+        width: 24,
+        bud: 13,
+        color: "#f74370",
+        edge: "#ff9db7"
+    },
+
+    {
+        count: 3,
+        radius: 16,
+        height: 113,
+        width: 13,
+        bud: 7,
+        color: "#fa597d",
+        edge: "#ffb0c5"
+    }
+
 ];
 
 layers.forEach((layer, index) => {
+
     for (let p = 0; p < layer.count; p++) {
 
-        const angle =
-            TAU * p / layer.count +
-            index * 0.8;
+        const baseAngle =
+            p * TAU / layer.count +
+            index * 0.85;
 
-        const rows = 15;
-        const cols = 8;
+        const rows = MOBILE ? 8 : 10;
+        const cols = MOBILE ? 5 : 6;
 
         for (let i = 0; i < rows; i++) {
+
             for (let j = 0; j < cols; j++) {
 
-                const u = (i + random() * 0.7) / rows;
-                const v = ((j + random()) / cols) * 2 - 1;
+                const u = (i + 0.3 + rand() * 0.4) / rows;
+
+                const v =
+                    ((j + 0.3 + rand() * 0.4) / cols) * 2 - 1;
+
+                // Perfil redondeado del pétalo.
+
+                const profile =
+                    Math.pow(Math.sin(PI * u), 0.65);
+
+                const twist =
+                    baseAngle + u * (0.32 + index * 0.1);
+
+                const ca = Math.cos(twist);
+                const sa = Math.sin(twist);
+
+                // CAPULLO CERRADO
+                // Más estrecho en la punta.
+
+                const budRadius =
+                    3 + layer.bud *
+                    Math.pow(Math.sin(PI * u), 0.8);
+
+                const budWidth =
+                    v * layer.width * profile * 0.19;
+
+                const budHeight =
+                    -112 * u + index * 2;
+
+                const bx =
+                    ca * budRadius - sa * budWidth;
+
+                const bz =
+                    sa * budRadius + ca * budWidth;
+
+                // PÉTALO ABIERTO
+                // Curvatura cóncava y borde doblado.
+
+                const radial =
+                    5 + layer.radius *
+                    Math.pow(u, 1.45);
+
+                const tangent =
+                    v * layer.width * profile;
+
+                const bowl =
+                    Math.pow(v, 2) * profile * 15;
+
+                const curl =
+                    Math.pow(u, 5) *
+                    (5 - index) * 5;
+
+                const ripple =
+                    Math.sin(v * 6 + baseAngle) *
+                    Math.pow(u, 4) * 4;
+
+                const ox =
+                    ca * (radial - bowl) -
+                    sa * tangent;
+
+                const oz =
+                    sa * (radial - bowl) +
+                    ca * tangent;
+
+                const oy =
+                    -layer.height *
+                    Math.sin(u * PI / 2)
+                    + curl - bowl + ripple;
+
+                const color =
+                    u > 0.82 || Math.abs(v) > 0.84
+                        ? layer.edge
+                        : layer.color;
 
                 addPoint({
+
                     type: "petal",
+
                     layer: index,
-                    angle,
-                    u,
-                    v,
-                    radius: layer.radius,
-                    length: layer.length,
-                    petalWidth: layer.width,
-                    delay: layer.delay,
-                    size: 7 + random() * 2
-                },
-                Math.abs(v) > 0.78 || u > 0.86
-                    ? "#ff9db7"
-                    : layer.color);
+
+                    bx: bx,
+                    by: budHeight,
+                    bz: bz,
+
+                    ox: ox,
+                    oy: oy,
+                    oz: oz
+
+                }, color, 3.0 + rand() * 0.8);
+
             }
         }
     }
 });
 
 // ========================================
-// TALLO
+// TALLO FINO
 // ========================================
 
-const STEM_LENGTH = 225;
+const STEM_LENGTH = 205;
 
-for (let i = 0; i < 145; i++) {
-    for (let j = 0; j < 3; j++) {
-        addPoint({
-            type: "stem",
-            u: i / 144,
-            angle: j * TAU / 3 + random() * 0.4,
-            size: 6 + random() * 1.5
-        },
-        j === 0 ? "#14532d" : "#329c58");
-    }
+function stemX(y) {
+    return Math.sin(y / 75) * 5;
+}
+
+const stemCount = MOBILE ? 85 : 120;
+
+for (let i = 0; i < stemCount; i++) {
+
+    const u = i / (stemCount - 1);
+    const y = u * STEM_LENGTH;
+    const a = i * 2.4;
+
+    const radius = lerp(2.4, 1.5, u);
+
+    addPoint({
+
+        type: "stem",
+
+        u: u,
+
+        ox: stemX(y) + Math.cos(a) * radius,
+        oy: y,
+        oz: Math.sin(a) * radius
+
+    }, i % 3 === 0 ? "#65b879" : "#268348",
+
+        2.0,
+
+        i % 2 === 0 ? "Amor" : "Love"
+    );
 }
 
 // ========================================
-// HOJAS
+// HOJAS NATURALES
 // ========================================
 
 const leaves = [
-    { side: -1, anchor: 65, length: 100,
-      angle: 0.4, delay: 0 },
-
-    { side: 1, anchor: 130, length: 90,
-      angle: 0.8, delay: 1 }
+    {
+        angle: 0.3,
+        anchor: 65,
+        length: 76,
+        delay: 0
+    },
+    {
+        angle: 3.5,
+        anchor: 128,
+        length: 69,
+        delay: 1
+    }
 ];
 
 leaves.forEach(leaf => {
-    for (let i = 0; i < 20; i++) {
-        for (let j = 0; j < 6; j++) {
+
+    const ca = Math.cos(leaf.angle);
+    const sa = Math.sin(leaf.angle);
+
+    const rows = MOBILE ? 12 : 16;
+    const cols = 5;
+
+    for (let i = 0; i < rows; i++) {
+
+        const u = i / (rows - 1);
+
+        const profile =
+            Math.pow(Math.sin(PI * u), 0.82);
+
+        for (let j = 0; j < cols; j++) {
+
+            const v = j / (cols - 1) * 2 - 1;
+
+            const serration =
+                1 + Math.sin(u * PI * 16) * 0.065;
+
+            const w =
+                v * profile * 18 * serration;
+
+            const r = u * leaf.length;
+
+            const ox =
+                stemX(leaf.anchor) +
+                ca * r - sa * w;
+
+            const oz =
+                sa * r + ca * w;
+
+            const oy =
+                leaf.anchor -
+                r * 0.55 +
+                Math.abs(w) * 0.55 -
+                Math.sin(PI * u) * 6;
 
             addPoint({
+
                 type: "leaf",
-                u: (i + random()) / 20,
-                v: j / 5 * 2 - 1,
-                side: leaf.side,
-                anchor: leaf.anchor,
-                length: leaf.length,
-                angle: leaf.angle,
+
+                u: u,
                 delay: leaf.delay,
-                size: 6.5
+
+                ax: stemX(leaf.anchor),
+                ay: leaf.anchor,
+
+                ox: ox,
+                oy: oy,
+                oz: oz
+
             },
-            j < 3 ? "#239849" : "#55c478");
+
+            j === 2 ? "#79ce8b" : "#31874a",
+
+            j === 2 ? 2.3 : 2.0,
+
+            "Amor");
+
         }
     }
 });
@@ -418,465 +655,431 @@ leaves.forEach(leaf => {
 // SÉPALOS DEL CAPULLO
 // ========================================
 
-for (let p = 0; p < 5; p++) {
-    for (let i = 0; i < 30; i++) {
+for (let i = 0; i < 5; i++) {
+
+    const a = i * TAU / 5;
+
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+
+    for (let j = 0; j < 11; j++) {
+
+        const u = j / 10;
 
         addPoint({
+
             type: "sepal",
-            angle: p * TAU / 5,
-            u: random(),
-            v: random() * 2 - 1,
-            size: 5.5
-        }, "#287a3d");
+
+            bx: ca * (4 + u * 22),
+            by: -u * 49,
+            bz: sa * (4 + u * 22),
+
+            ox: ca * (4 + u * 28),
+            oy: u * 9,
+            oz: sa * (4 + u * 28)
+
+        }, "#368b4d", 2.3, "Love");
     }
 }
 
 document.getElementById("counter").textContent =
-    points.length + " palabras de amor";
+    points.length + " frases de amor";
 
 // ========================================
-// PARTÍCULAS AMBIENTALES
+// GEOMETRÍA ANIMADA
 // ========================================
 
-for (let i = 0; i < 85; i++) {
-    stars.push({
-        x: random(),
-        y: random(),
-        size: 0.3 + random() * 1.5,
-        phase: random() * TAU
-    });
-}
+// Solo se recalcula mientras la rosa crece.
+// Después se reutilizan las posiciones.
 
-// ========================================
-// CÁLCULO DE LA FORMA DE LA ROSA
-// ========================================
+let geometryFinished = false;
 
-function stemX(y) {
-    return Math.sin(y / 110) * 9;
-}
+const opening = new Float32Array(layers.length);
 
-function getPosition(p) {
+function updateGeometry() {
 
-    let x = 0;
-    let y = 0;
-    let z = 0;
-    let alpha = 1;
+    if (geometryFinished && time >= 23) {
+        return;
+    }
 
-    if (p.type === "petal") {
+    const appear = smooth(0, 2, time);
 
-        const open = smooth(
-            9 + p.delay * 1.3,
-            17 + p.delay * 1.6,
+    const stemGrowth = smooth(2, 7, time);
+
+    const leafGrowth = [
+        smooth(5, 9, time),
+        smooth(6.5, 10.5, time)
+    ];
+
+    const sepalOpening = smooth(9, 17, time);
+
+    for (let i = 0; i < layers.length; i++) {
+
+        opening[i] = smooth(
+            9 + i * 1.5,
+            16 + i * 1.7,
             time
         );
-
-        const u = p.u;
-        const v = p.v;
-
-        // Silueta redondeada de cada pétalo.
-
-        const envelope =
-            Math.pow(Math.sin(Math.PI * u), 0.65);
-
-        const w = p.petalWidth * envelope;
-
-        const outer = 1 - p.layer / 5;
-
-        // Posición del capullo cerrado.
-
-        const closedR =
-            5 + Math.sin(u * Math.PI * 0.85) *
-            (34 - p.layer * 4);
-
-        const closedY =
-            -u * (106 - p.layer * 2);
-
-        const closedW = w * 0.28;
-
-        // Posición del pétalo completamente abierto.
-
-        const openR =
-            7 + p.radius *
-            Math.pow(u, 1.17);
-
-        const curl =
-            Math.pow(u, 4) * 29 * outer;
-
-        const openY =
-            -p.length * Math.sin(u * Math.PI / 2)
-            + curl
-            + outer * u * 38
-            + Math.pow(v, 2) * envelope * 16;
-
-        const radial = lerp(closedR, openR, open);
-
-        const tangent =
-            v * lerp(closedW, w, open);
-
-        const twist =
-            p.angle +
-            u * (0.25 + p.layer * 0.06);
-
-        const curvature =
-            Math.pow(v, 2) * envelope *
-            14 * open;
-
-        x = Math.cos(twist) * (radial - curvature)
-            - Math.sin(twist) * tangent;
-
-        z = Math.sin(twist) * (radial - curvature)
-            + Math.cos(twist) * tangent;
-
-        y = lerp(closedY, openY, open);
-
-        // Bordes ligeramente ondulados.
-
-        y += Math.sin(v * 7 + p.angle)
-            * Math.pow(u, 5) * 4 * open;
-
-        alpha = smooth(0, 3, time);
     }
 
-    if (p.type === "stem") {
+    for (const p of points) {
 
-        const grow = smooth(3, 8, time);
+        if (p.type === "petal") {
 
-        y = p.u * STEM_LENGTH;
+            const f = opening[p.layer];
 
-        const radius = 4.5 - p.u * 1.6;
+            p.px = lerp(p.bx, p.ox, f);
+            p.py = lerp(p.by, p.oy, f);
+            p.pz = lerp(p.bz, p.oz, f);
 
-        x = stemX(y) + Math.cos(p.angle) * radius;
-        z = Math.sin(p.angle) * radius;
+            p.alpha = appear;
 
-        alpha = smooth(p.u - 0.05, p.u + 0.04, grow);
+        } else if (p.type === "stem") {
 
-        if (p.u > grow + 0.04) alpha = 0;
+            p.px = p.ox;
+            p.py = p.oy;
+            p.pz = p.oz;
+
+            p.alpha = smooth(
+                p.u - 0.04,
+                p.u + 0.025,
+                stemGrowth
+            ) * smooth(2, 3, time);
+
+        } else if (p.type === "leaf") {
+
+            const f = leafGrowth[p.delay];
+
+            p.px = lerp(p.ax, p.ox, f);
+            p.py = lerp(p.ay, p.oy, f);
+            p.pz = p.oz * f;
+
+            p.alpha = f;
+
+        } else {
+
+            p.px = lerp(p.bx, p.ox, sepalOpening);
+            p.py = lerp(p.by, p.oy, sepalOpening);
+            p.pz = lerp(p.bz, p.oz, sepalOpening);
+
+            p.alpha = appear;
+        }
     }
 
-    if (p.type === "leaf") {
-
-        const grow = smooth(
-            6 + p.delay * 1.5,
-            11 + p.delay * 1.5,
-            time
-        );
-
-        const u = p.u * grow;
-
-        const shape =
-            Math.pow(Math.sin(u * Math.PI), 0.85);
-
-        const w = p.v * shape * 24 * grow;
-
-        const distance = u * p.length;
-
-        x = stemX(p.anchor)
-            + p.side * distance * Math.cos(p.angle)
-            + w * 0.15;
-
-        y = p.anchor - distance * 0.57
-            + w * 0.7;
-
-        z = distance * Math.sin(p.angle)
-            + w * 0.7
-            + Math.sin(u * Math.PI) * 8;
-
-        alpha = grow;
+    if (time >= 23) {
+        geometryFinished = true;
     }
-
-    if (p.type === "sepal") {
-
-        const open = smooth(8, 17, time);
-        const u = p.u;
-
-        const r = 7 + u * lerp(23, 45, open);
-
-        const tangent =
-            p.v * Math.sin(u * Math.PI) * 7;
-
-        x = Math.cos(p.angle) * r
-            - Math.sin(p.angle) * tangent;
-
-        z = Math.sin(p.angle) * r
-            + Math.cos(p.angle) * tangent;
-
-        y = -u * lerp(51, 10, open);
-
-        alpha = smooth(1, 4, time);
-    }
-
-    // Transición opcional hacia una nube de amor.
-
-    x = lerp(x, p.cx, morph);
-    y = lerp(y, p.cy, morph);
-    z = lerp(z, p.cz, morph);
-
-    alpha = lerp(alpha, 1, morph);
-
-    return { x, y, z, alpha };
 }
 
 // ========================================
 // CINEMÁTICA
 // ========================================
 
-function updateCinematic() {
+const messages = [
+    "Todo comienza con algo pequeño...",
+    "Lo más bonito necesita tiempo para crecer.",
+    "Poco a poco, encuentra su forma.",
+    "Y florece cuando encuentra el amor.",
+    "Cada pétalo esconde unas palabras...",
+    "Te amo, en todos los idiomas."
+];
+
+function updateCinema(dt) {
 
     const t = time;
 
-    if (t < 3) {
-        message.textContent =
-            "Todo comienza con algo pequeño...";
+    let stage = 0;
 
-    } else if (t < 8) {
-        message.textContent =
-            "Como todo lo bonito, necesita crecer.";
+    if (t >= 2) stage = 1;
+    if (t >= 6) stage = 2;
+    if (t >= 9) stage = 3;
+    if (t >= 23) stage = 4;
+    if (t >= 29) stage = 5;
 
-    } else if (t < 12) {
-        message.textContent =
-            "Y encontrar su propia luz.";
-
-    } else if (t < 23) {
-        message.textContent =
-            "Hasta convertirse en algo maravilloso.";
-
-    } else if (t < 28) {
-        message.textContent =
-            "Cada pétalo guarda algo que quiero decirte.";
-
-    } else {
-        message.textContent =
-            "Te amo, en todos los idiomas.";
+    if (stage !== currentStage) {
+        currentStage = stage;
+        message.textContent = messages[stage];
     }
 
-    const pullBack = smooth(3, 9, t);
-    const approach = smooth(24, 34, t);
+    // Alejar la cámara cuando crece el tallo.
 
-    targetZoom =
-        lerp(2.15, 1.02, pullBack);
+    const pullBack = smooth(2, 8, t);
 
-    targetZoom =
-        lerp(targetZoom, 4.3, approach);
+    targetZoom = lerp(1.85, 0.92, pullBack);
 
-    cameraY = lerp(-50, 45, pullBack);
-    cameraY = lerp(cameraY, -72, approach);
+    targetFocus = lerp(-52, 45, pullBack);
 
-    rotX = lerp(-0.1, 0.64, smooth(20, 33, t));
+    // Mostrar la rosa completamente abierta.
 
-    rotY += 0.0035;
+    rotX = lerp(
+        -0.10,
+        0.48,
+        smooth(13, 23, t)
+    );
 
-    progress.style.width =
+    rotY += dt * 0.19;
+
+    // Acercamiento final hacia los pétalos.
+
+    const approach = smooth(23, 31, t);
+
+    targetZoom = lerp(targetZoom, 4.8, approach);
+
+    targetFocus = lerp(targetFocus, -72, approach);
+
+    rotX = lerp(rotX, 0.85, approach);
+
+    bar.style.width =
         clamp(t / DURATION) * 100 + "%";
 
     if (t >= DURATION) {
+
         cinematic = false;
 
         subtitle.textContent =
-            "Arrastra para explorar la rosa · Usa + y − para acercarte";
-
-        message.textContent =
-            "Love has no language.";
+            "Arrastra para girar · Pellizca para acercarte";
     }
 }
 
 // ========================================
-// PANTALLA Y PROYECCIÓN 3D
+// RESOLUCIÓN ADAPTATIVA
 // ========================================
 
 function resize() {
 
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    width = window.innerWidth;
-    height = window.innerHeight;
-
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-window.addEventListener("resize", resize);
-resize();
-
-function drawBackground(t) {
-
-    ctx.fillStyle = "#050306";
-    ctx.fillRect(0, 0, width, height);
-
-    const gradient = ctx.createRadialGradient(
-        width / 2, height * 0.4, 0,
-        width / 2, height * 0.4,
-        Math.min(width, height) * 0.65
+    dpr = Math.min(
+        devicePixelRatio || 1,
+        MAX_DPR
     );
 
-    gradient.addColorStop(0, "rgba(90,8,35,0.12)");
-    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    width = innerWidth;
+    height = innerHeight;
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
 
-    for (const star of stars) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        ctx.globalAlpha =
-            0.15 + 0.2 *
-            (0.5 + Math.sin(t * 0.5 + star.phase) * 0.5);
+    // El fondo se calcula una sola vez
+    // al cambiar el tamaño de pantalla.
 
-        ctx.fillStyle = "#ffc1d5";
+    backgroundGradient = ctx.createRadialGradient(
+        width / 2,
+        height * 0.38,
+        0,
+        width / 2,
+        height * 0.38,
+        Math.min(width, height) * 0.8
+    );
 
-        ctx.beginPath();
-
-        ctx.arc(
-            star.x * width,
-            star.y * height,
-            star.size,
-            0, TAU
-        );
-
-        ctx.fill();
-    }
-
-    ctx.globalAlpha = 1;
+    backgroundGradient.addColorStop(0, "#10070e");
+    backgroundGradient.addColorStop(1, "#050306");
 }
 
+addEventListener("resize", resize);
+resize();
+
 // ========================================
-// BUCLE PRINCIPAL
+// RENDER OPTIMIZADO
 // ========================================
 
-let lastFrame = performance.now();
+const visible = [];
+
+let lastDrawTime = performance.now();
 
 function render(now) {
 
-    const dt = Math.min((now - lastFrame) / 1000, 0.05);
-    lastFrame = now;
+    requestAnimationFrame(render);
+
+    // Limitar FPS.
+
+    if (now - lastFrame < FRAME_INTERVAL - 1) {
+        return;
+    }
+
+    lastFrame = now -
+        ((now - lastFrame) % FRAME_INTERVAL);
+
+    const dt = Math.min(
+        (now - lastDrawTime) / 1000,
+        0.1
+    );
+
+    lastDrawTime = now;
 
     if (!paused) {
 
         time = Math.min(time + dt, DURATION);
 
         if (cinematic) {
-            updateCinematic();
-        } else if (!dragging) {
-            rotY += dt * 0.13;
+            updateCinema(dt);
         }
 
         zoom = lerp(
             zoom,
             targetZoom,
-            1 - Math.exp(-dt * 4)
+            Math.min(1, dt * 5)
+        );
+
+        focusY = lerp(
+            focusY,
+            targetFocus,
+            Math.min(1, dt * 5)
         );
 
         morph = lerp(
             morph,
-            cloudMode ? 1 : 0,
-            1 - Math.exp(-dt * 2.5)
+            cloud ? 1 : 0,
+            Math.min(1, dt * 3)
         );
+
+        updateGeometry();
     }
 
-    drawBackground(time);
+    ctx.globalAlpha = 1;
 
-    const cosY = Math.cos(rotY);
-    const sinY = Math.sin(rotY);
+    ctx.fillStyle = backgroundGradient;
 
-    const cosX = Math.cos(rotX);
-    const sinX = Math.sin(rotX);
+    ctx.fillRect(0, 0, width, height);
+
+    const ca = Math.cos(rotY);
+    const sa = Math.sin(rotY);
+
+    const cb = Math.cos(rotX);
+    const sb = Math.sin(rotX);
 
     const fov =
-        Math.min(width, height) * 1.12;
+        Math.min(width, height) * 1.08;
 
-    const centerX = width / 2;
+    const centerX = width * 0.5;
     const centerY = height * 0.43;
 
-    const projected = [];
+    visible.length = 0;
 
-    for (const p of points) {
+    for (let i = 0; i < points.length; i++) {
 
-        const position = getPosition(p);
+        const p = points[i];
 
-        if (position.alpha < 0.01) continue;
+        const alpha = lerp(p.alpha, 1, morph);
 
-        const x = position.x;
-        const y = position.y - cameraY * (1 - morph);
-        const z = position.z;
+        if (alpha < 0.02) continue;
 
-        const x1 = x * cosY - z * sinY;
-        const z1 = x * sinY + z * cosY;
+        // Reducir la densidad cuando la cámara
+        // se acerca mucho al interior.
 
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = y * sinX + z1 * cosX;
+        if (
+            zoom > 3 &&
+            p.type === "petal" &&
+            i % 2 !== 0
+        ) {
+            continue;
+        }
 
-        const distance = z2 + 450;
+        const x = lerp(p.px, p.cx, morph);
 
-        if (distance < 40) continue;
+        const y = lerp(
+            p.py - focusY,
+            p.cy,
+            morph
+        );
 
-        const perspective = fov / distance * zoom;
+        const z = lerp(p.pz, p.cz, morph);
 
-        const sx = centerX + x1 * perspective;
-        const sy = centerY + y2 * perspective;
+        const rx = x * ca - z * sa;
+        const rz = x * sa + z * ca;
+
+        const ry = y * cb - rz * sb;
+        const depth = y * sb + rz * cb;
+
+        const distance = depth + 440;
+
+        if (distance < 45) continue;
+
+        const perspective =
+            fov / distance * zoom;
+
+        const sx =
+            centerX + rx * perspective;
+
+        const sy =
+            centerY + ry * perspective;
+
+        // Tamaño de texto mucho más pequeño
+        // durante la vista general.
+
+        const closeUp = smooth(2.4, 5, zoom);
+
+        const sizeFactor =
+            lerp(TEXT_SIZE, 1.65, closeUp);
 
         const size = clamp(
-            p.size * perspective,
-            3,
-            44
+            p.size * perspective * sizeFactor,
+            1.2,
+            26
         );
 
-        const depthLight = clamp(
-            0.85 - z2 / 350,
-            0.28,
-            1
-        );
+        const textWidth =
+            size * p.sprite.ratio;
 
-        projected.push({
-            x: sx,
-            y: sy,
-            z: z2,
-            size,
-            sprite: p.sprite,
-            alpha: position.alpha * depthLight
-        });
+        // No dibujar partículas fuera de pantalla.
+
+        if (
+            sx + textWidth < 0 ||
+            sx - textWidth > width ||
+            sy + size < 0 ||
+            sy - size > height
+        ) {
+            continue;
+        }
+
+        p.sx = sx;
+        p.sy = sy;
+        p.depth = depth;
+
+        p.drawSize = size;
+
+        p.drawAlpha =
+            alpha *
+            clamp(0.82 - depth / 430, 0.22, 1);
+
+        visible.push(p);
     }
 
-    // Dibujar primero los pétalos del fondo.
+    // Ordenar solo las partículas visibles.
 
-    projected.sort((a, b) => b.z - a.z);
+    visible.sort((a, b) => b.depth - a.depth);
 
-    for (const p of projected) {
+    for (let i = 0; i < visible.length; i++) {
 
-        const h = p.size;
+        const p = visible[i];
+
+        const h = p.drawSize;
         const w = h * p.sprite.ratio;
 
-        ctx.globalAlpha = p.alpha;
+        ctx.globalAlpha = p.drawAlpha;
 
         ctx.drawImage(
-            p.sprite.canvas,
-            p.x - w / 2,
-            p.y - h / 2,
+            p.sprite.image,
+
+            p.sx - w / 2,
+            p.sy - h / 2,
+
             w,
             h
         );
     }
 
     ctx.globalAlpha = 1;
-
-    requestAnimationFrame(render);
 }
 
 // ========================================
-// CONTROLES INTERACTIVOS
+// CONTROLES MANUALES
 // ========================================
-
-let dragging = false;
-let lastX = 0;
-let lastY = 0;
-
-const pointers = new Map();
-
-let pinchDistance = 0;
-let pinchZoom = 1;
 
 function manualMode() {
 
     cinematic = false;
+
     paused = false;
 
     pauseButton.textContent = "Ⅱ Pausar";
@@ -884,6 +1087,14 @@ function manualMode() {
     subtitle.textContent =
         "Arrastra para girar · Pellizca para acercarte";
 }
+
+const pointers = new Map();
+
+let lastX = 0;
+let lastY = 0;
+
+let pinchDistance = 0;
+let pinchZoom = 1;
 
 canvas.addEventListener("pointerdown", e => {
 
@@ -936,7 +1147,8 @@ canvas.addEventListener("pointermove", e => {
 
             targetZoom = clamp(
                 pinchZoom * distance / pinchDistance,
-                0.45, 6
+                0.5,
+                6
             );
         }
 
@@ -945,11 +1157,12 @@ canvas.addEventListener("pointermove", e => {
 
     if (!dragging) return;
 
-    rotY += (e.clientX - lastX) * 0.008;
+    rotY += (e.clientX - lastX) * 0.007;
 
     rotX = clamp(
-        rotX + (e.clientY - lastY) * 0.008,
-        -1.5, 1.5
+        rotX + (e.clientY - lastY) * 0.007,
+        -1.5,
+        1.5
     );
 
     lastX = e.clientX;
@@ -962,6 +1175,8 @@ function endPointer(e) {
 
     dragging = pointers.size > 0;
 
+    pinchDistance = 0;
+
     if (pointers.size === 1) {
 
         const p = [...pointers.values()][0];
@@ -969,21 +1184,28 @@ function endPointer(e) {
         lastX = p.x;
         lastY = p.y;
     }
-
-    pinchDistance = 0;
 }
 
 canvas.addEventListener("pointerup", endPointer);
+
 canvas.addEventListener("pointercancel", endPointer);
 
 canvas.addEventListener("wheel", e => {
 
     e.preventDefault();
+
     manualMode();
 
     targetZoom = clamp(
         targetZoom * Math.exp(-e.deltaY * 0.001),
-        0.45, 6
+        0.5,
+        6
+    );
+
+    targetFocus = lerp(
+        45,
+        -65,
+        smooth(1, 4, targetZoom)
     );
 
 }, { passive: false });
@@ -995,29 +1217,36 @@ canvas.addEventListener("wheel", e => {
 document.getElementById("restart").onclick = () => {
 
     time = 0;
+
+    geometryFinished = false;
+
     cinematic = true;
     paused = false;
 
-    cloudMode = false;
+    cloud = false;
     morph = 0;
 
-    rotX = -0.15;
-    rotY = 0.6;
+    currentStage = -1;
 
-    zoom = 2.15;
-    targetZoom = 2.15;
+    rotX = -0.12;
+    rotY = 0.35;
 
-    cameraY = -50;
+    zoom = 1.85;
+    targetZoom = 1.85;
+
+    focusY = -52;
+    targetFocus = -52;
 
     pauseButton.textContent = "Ⅱ Pausar";
 
-    document.getElementById("mode").textContent =
-        "Modo: Rosa";
+    modeButton.textContent = "Modo: Rosa";
 
     subtitle.textContent =
         "Una rosa hecha de palabras de amor";
 
-    progress.style.width = "0%";
+    bar.style.width = "0%";
+
+    updateGeometry();
 };
 
 pauseButton.onclick = () => {
@@ -1028,47 +1257,76 @@ pauseButton.onclick = () => {
         paused ? "▶ Continuar" : "Ⅱ Pausar";
 };
 
-document.getElementById("zoom-in").onclick = () => {
+document.getElementById("plus").onclick = () => {
 
     manualMode();
 
-    targetZoom = Math.min(6, targetZoom * 1.25);
+    targetZoom = Math.min(
+        6,
+        targetZoom * 1.25
+    );
+
+    targetFocus = lerp(
+        45,
+        -65,
+        smooth(1, 4, targetZoom)
+    );
 };
 
-document.getElementById("zoom-out").onclick = () => {
+document.getElementById("minus").onclick = () => {
 
     manualMode();
 
-    targetZoom = Math.max(0.45, targetZoom / 1.25);
+    targetZoom = Math.max(
+        0.5,
+        targetZoom / 1.25
+    );
+
+    targetFocus = lerp(
+        45,
+        -65,
+        smooth(1, 4, targetZoom)
+    );
 };
 
-document.getElementById("mode").onclick = function() {
+modeButton.onclick = () => {
 
     manualMode();
 
     time = DURATION;
 
-    cloudMode = !cloudMode;
+    geometryFinished = false;
 
-    targetZoom = cloudMode ? 0.75 : 1.02;
-    cameraY = 45;
-    rotX = -0.15;
+    updateGeometry();
 
-    progress.style.width = "100%";
+    cloud = !cloud;
 
-    this.textContent =
-        cloudMode ? "Modo: Nube" : "Modo: Rosa";
+    targetZoom = cloud ? 0.65 : 0.95;
+
+    targetFocus = cloud ? 0 : 45;
+
+    rotX = -0.12;
+
+    bar.style.width = "100%";
+
+    modeButton.textContent =
+        cloud ? "Modo: Nube" : "Modo: Rosa";
 
     message.textContent =
-        cloudMode
-            ? "Un universo entero de formas de decirte te amo."
-            : "Una rosa para ti.";
+        cloud
+        ? "Un universo de formas de decirte te amo."
+        : "Te amo, en todos los idiomas.";
 };
 
-// Comenzar automáticamente.
+// ========================================
+// INICIO
+// ========================================
+
+updateGeometry();
 
 requestAnimationFrame(render);
 
 </script>
+
 </body>
 </html>
